@@ -1,0 +1,10 @@
+{
+  "base_dir": "C:\\Users\\OTRO_USUARIO\\OneDrive - Walmart Inc\\Sam´s\\E-Catman",
+  "inventory_dir": "Inventarios",
+  "dsv_dir": "DSV",
+  "external_links": [
+    "Directorio Sams 181225.xlsx",
+    "catalogos Sams.xlsx"
+  ],
+  "schedule_task_name": "InventariosEcatman600AM"
+}

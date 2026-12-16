@@ -1,0 +1,113 @@
+<style>
+  /* Multi-select por checkboxes -- generico para los filtros del Tab 2
+     (Categoria/Subcategoria/Proveedor/Tipo/Status/Inventario), agregado
+     03-sep-2026 a peticion de Alberto. Un solo componente reusado para
+     TODOS los campos de DATA2.filter_fields (DRY -- ver tpl_tab2.js). */
+  .ms-filter { position: relative; }
+  .ms-btn { border: 1px solid #d7dce3; border-radius: 8px; padding: 4px 10px; font-size: 12px;
+            background: #fff; cursor: pointer; min-width: 150px; text-align: left;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ms-btn:hover { border-color: #0053e2; }
+  .ms-panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: #fff;
+              border: 1px solid #d7dce3; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+              min-width: 220px; max-width: 320px; padding: 6px; }
+  .ms-panel.hidden { display: none; }
+  .ms-panel-actions { display: flex; gap: 10px; padding: 2px 4px 6px; border-bottom: 1px solid #eef1f6; margin-bottom: 4px; }
+  .ms-panel-actions button { font-size: 11px; color: #0053e2; background: none; border: none; cursor: pointer; padding: 0; font-weight: 600; }
+  .ms-panel-actions button:hover { text-decoration: underline; }
+  .ms-list { max-height: 220px; overflow-y: auto; }
+  .ms-item { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; border-radius: 4px; cursor: pointer; }
+  .ms-item:hover { background: #f0f4f8; }
+  .ms-item input { cursor: pointer; }
+</style>
+
+<p class="section-title mb-1">Explorador BQ — Detalle de Item (__AREA__)</p>
+<p class="text-xs text-gray-500 mb-4">Dataset completo del query Ecatman Item Total. Filtra por cualquier campo descriptivo (selecciona varios valores a la vez con los checkboxes) y ordena cualquier columna numérica de mayor a menor haciendo click en el encabezado.</p>
+
+<div class="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Vista de la pestaña 2">
+  <button id="explorerItemsView" class="pill-input bg-blue-600 text-white font-semibold" type="button" onclick="expSetView('items')">Detalle por item</button>
+  <button id="explorerSupplierView" class="pill-input bg-gray-100 hover:bg-gray-200 font-semibold" type="button" onclick="expSetView('suppliers')">Resumen por proveedor</button>
+</div>
+
+<div id="supplierSummary" class="hidden">
+  <div class="flex justify-between items-center mb-2 text-xs text-gray-500">
+    <span id="supplierCount">-</span>
+    <span>Agregado sobre los items que cumplen los filtros actuales</span>
+    <button id="supplierDownloadAll" class="pill-input bg-green-600 text-white hover:bg-green-700" type="button">Descargar todos por proveedor</button>
+  </div>
+  <div class="overflow-x-auto" style="max-height: 560px; overflow-y: auto;">
+    <table class="text-sm w-full border-collapse">
+      <thead id="supplierHead"></thead>
+      <tbody id="supplierBody"></tbody>
+    </table>
+  </div>
+</div>
+<!-- Tendencia mensual compartida: meses alineados Ene-Dic, selector de año,
+     pesos/piezas por canal y crecimiento YoY comparable (sin inventar LY). -->
+<div class="card p-4 mb-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <div><p class="section-title">Tendencia mensual por canal</p>
+      <p class="text-xs text-gray-500">Selecciona el año. Las ventas muestran .com y Brick/Piso; el crecimiento es contra el mismo mes de LY.</p></div>
+    <div class="flex items-center gap-2" role="group" aria-label="Controles de tendencia mensual">
+      <label for="monthlyTrendYear" class="text-xs font-semibold text-gray-600">Año</label>
+      <select id="monthlyTrendYear" class="filter-select" aria-label="Seleccionar año de la tendencia mensual">
+        <option value="all">Todos</option><option value="2025">2025</option><option value="2026">2026</option>
+      </select>
+      <span id="monthlyTrendSource" class="chip chip-gray" aria-live="polite">-</span>
+    </div>
+  </div>
+  <div class="chart-wrap" style="height:330px">
+    <canvas id="monthlyTrendChart" role="img" aria-label="Ventas mensuales en pesos y crecimiento contra el mismo mes del año anterior"></canvas>
+  </div>
+  <div class="mt-3 chart-wrap" style="height:250px">
+    <canvas id="monthlyTrendUnitsChart" role="img" aria-label="Piezas vendidas mensuales por canal"></canvas>
+  </div>
+  <p class="text-xs text-gray-500 mt-2">N/D = no hay año anterior comparable. Diciembre 2026 conserva su carácter de corte parcial.</p>
+</div>
+
+<!-- Resumen por categoría; las filas despliegan subcategorías. -->
+<div class="card p-4 mb-4">
+  <p class="section-title mb-1">Resumen por categoría</p>
+  <p class="text-xs text-gray-500 mb-2">Margen %, inventario y MTD/YTD/L7D separados por canal. Las métricas digitales técnicas permanecen ocultas.</p>
+  <div class="overflow-x-auto"><table class="text-xs w-full border-collapse"><thead><tr>
+    <th class="px-2 py-1 text-left">Categoría</th><th class="px-2 py-1 text-right">Items</th><th class="px-2 py-1 text-right">Margen MTD $</th><th class="px-2 py-1 text-right">Margen %</th><th class="px-2 py-1 text-right">Inv. pzas</th><th class="px-2 py-1 text-right">Inv. $</th>
+    <th class="px-2 py-1 text-right">MTD .com</th><th class="px-2 py-1 text-right">MTD Brick</th><th class="px-2 py-1 text-right">YTD .com</th><th class="px-2 py-1 text-right">YTD Brick</th><th class="px-2 py-1 text-right">L7D .com</th><th class="px-2 py-1 text-right">L7D Brick</th><th class="px-2 py-1 text-right">% cr MTD .com</th><th class="px-2 py-1 text-right">% cr MTD Brick</th><th class="px-2 py-1 text-right">% cr YTD .com</th><th class="px-2 py-1 text-right">% cr YTD Brick</th><th class="px-2 py-1 text-right">% cr L7D .com</th><th class="px-2 py-1 text-right">% cr L7D Brick</th>
+  </tr></thead><tbody id="categorySummaryBody"></tbody><tfoot id="categorySummaryFoot"></tfoot></table></div>
+</div>
+
+<div id="explorerFilters" class="flex flex-wrap gap-2 items-end mb-3"></div>
+<div id="itemExplorer">
+
+<div class="flex justify-between items-center mb-2 text-xs text-gray-500">
+  <span id="explorerCount">-</span>
+  <div class="flex items-center gap-2">
+    <label>Filas por página:
+      <select id="explorerPageSize" class="filter-select">
+        <option value="25">25</option>
+        <option value="50" selected>50</option>
+        <option value="100">100</option>
+        <option value="250">250</option>
+      </select>
+    </label>
+    <button id="explorerDownloadCsv" class="pill-input bg-green-600 text-white hover:bg-green-700" type="button">Descargar CSV filtrado</button>
+    <button id="explorerDownloadAllCsv" class="pill-input bg-blue-600 text-white hover:bg-blue-700" type="button">Descargar CSV completo</button>
+    <button id="explorerReset" class="pill-input bg-gray-100 hover:bg-gray-200">Limpiar filtros</button>
+  </div>
+</div>
+
+<div class="overflow-x-auto" style="max-height: 560px; overflow-y: auto;">
+  <table class="text-sm w-full border-collapse">
+    <thead id="explorerHead"></thead>
+    <tbody id="explorerBody"></tbody>
+    <tfoot id="explorerFoot" style="position: sticky; bottom: 0;"></tfoot>
+  </table>
+</div>
+
+</div>
+
+<div class="flex justify-center items-center gap-3 mt-3 text-sm">
+  <button id="explorerPrev" class="pill-input bg-gray-100 hover:bg-gray-200">‹ Anterior</button>
+  <span id="explorerPageInfo" class="text-xs text-gray-500">-</span>
+  <button id="explorerNext" class="pill-input bg-gray-100 hover:bg-gray-200">Siguiente ›</button>
+</div>
+</div>

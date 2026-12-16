@@ -1,0 +1,13 @@
+# Outputs and local runtime state
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.csv
+*.json
+!rutinas/W9_Actualizar_Inventarios/config.example.json
+*.parquet
+*.xlsx
+backups/
+.dsv_edge_profile/
+config.json

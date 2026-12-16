@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>[v2] Historico Diario 2025+2026 -- Margen Inicial/Sostenido (Todo el Negocio E-Catman)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
+  .btn { padding: 6px 14px; font-size: 12px; border-radius: 8px; border: 1px solid #d1d5db; cursor: pointer; background: #fff; }
+  .btn.active { background: #0053e2; color: #fff; border-color: #0053e2; }
+  .pill-input, .filter-select { border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; }
+  .growth-pos { color: #16a34a; font-weight: 600; }
+  .growth-neg { color: #dc2626; font-weight: 600; }
+  .summary-sort-btn { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+  .summary-sort-btn:hover, .summary-sort-btn:focus-visible { color: #0053e2; text-decoration: underline; outline: none; }
+  #teamSelect { font-weight: 600; }
+</style>
+</head>
+<body class="bg-gray-50 p-6">
+  <h1 class="text-xl font-bold mb-1">[v2] Historico Diario -- Todo el Negocio (76 categorias: 6 equipos + Abarrotes + huerfanas) -- incluye Margen Inicial/Sostenido</h1>
+  <p class="text-xs text-gray-500 mb-4">Línea clara = venta 2025 completo. Línea fuerte = venta 2026 YTD. Línea punteada morada = escenario plano vs 2026: tendencia observada, inflación mínima de +4% y elasticidad precio -1 para normalizar demanda (el tooltip muestra el delta). Línea punteada delgada = % crecimiento YoY. Usa "Tabla de Datos" para precio/costo/margen/CR YoY/MoM/share .com-piso por item.</p>
+
+  <div class="flex flex-wrap gap-4 items-end mb-4">
+    <div>
+      <label class="text-xs text-gray-500 block mb-0.5">Equipo</label>
+      <select id="teamSelect" class="filter-select"></select>
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-0.5">Nivel</label>
+      <div class="flex gap-1" id="levelBtns">
+        <button data-level="total_negocio" class="btn">Total negocio</button>
+        <button data-level="squad" class="btn">Squad</button>
+        <button data-level="categoria" class="btn active">Categoría</button>
+        <button data-level="subcategoria" class="btn">Subcategoría</button>
+        <button data-level="item" class="btn">Ítem</button>
+      </div>
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-0.5">Vista</label>
+      <div class="flex gap-1" id="viewBtns">
+        <button data-view="grafica" class="btn active">Gráfica</button>
+        <button data-view="tabla" class="btn">Tabla de Datos</button>
+      </div>
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-0.5">Métrica</label>
+      <select id="metric" class="filter-select">
+        <option value="pesos" selected>Pesos $</option>
+        <option value="pzas">Piezas</option>
+      </select>
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-0.5">Canal</label>
+      <select id="canal" class="filter-select">
+        <option value="total" selected>Físico + .com</option>
+        <option value="fisico">Solo Físico</option>
+        <option value="com">Solo .com</option>
+      </select>
+    </div>
+    <div id="catFilterWrap" style="display:none;">
+      <label class="text-xs text-gray-500 block mb-0.5">Categoría</label>
+      <select id="catFilter" class="filter-select"></select>
+    </div>
+    <div id="subcatFilterWrap" style="display:none;">
+      <label class="text-xs text-gray-500 block mb-0.5">Subcategoría</label>
+      <select id="subcatFilter" class="filter-select"></select>
+    </div>
+    <div id="searchWrap" style="display:none;">
+      <label class="text-xs text-gray-500 block mb-0.5">Buscar por descripción o # de ítem</label>
+      <input type="text" id="search" class="pill-input" placeholder="ej. NESCAFE o 214464 (numero exacto sube primero)">
+    </div>
+    <div id="worstWrap" style="display:none;">
+      <button id="loadWorstItems" class="btn" type="button"> Cargar peores desempeños</button>
+    </div>
+  </div>
+
+  <div class="mb-3 card p-3 text-xs flex flex-wrap items-center gap-3">
+    <span class="font-semibold">Escenarios de utilidad:</span>
+    <label class="flex items-center gap-1"><input type="checkbox" data-scenario-toggle="base" checked> 2027 base</label>
+    <label class="flex items-center gap-1 text-purple-700"><input type="checkbox" data-scenario-toggle="recommended" checked> 2027 recomendado: elasticidad + costo -5% + descuento directo -5%</label>
+    <span class="text-gray-400">Activa la línea apalancada en Utilidad 2027.</span>
+    <span id="scenarioStatus" class="font-semibold text-blue-700">Activo: ambos escenarios</span>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <div class="lg:col-span-3">
+      <div id="chartWrap">
+        <div class="card p-3" style="height: 440px;">
+          <canvas id="chart"></canvas>
+        </div>
+        <div class="overflow-x-auto mt-3">
+          <div class="flex justify-end mb-1">
+            <button id="downloadSummaryCsv" class="btn" style="padding:3px 10px;font-size:11px;">⬇ Descargar CSV</button>
+          </div>
+          <table class="text-sm w-full border-collapse" id="summaryTable">
+            <thead><tr>
+              <th class="px-3 py-2 text-left"><button class="summary-sort-btn" type="button" data-summary-sort="label">Entidad ↕</button></th>
+              <th class="px-3 py-2 text-right"><button class="summary-sort-btn" type="button" data-summary-sort="total_2025">Total 2025 ↕</button></th>
+              <th class="px-3 py-2 text-right"><button class="summary-sort-btn" type="button" data-summary-sort="total_2026">Total 2026 YTD ↕</button></th>
+              <th class="px-3 py-2 text-right"><button class="summary-sort-btn" type="button" data-summary-sort="stretch">Stretch plan 2027 +50% ↕</button></th>
+              <th class="px-3 py-2 text-right"><button class="summary-sort-btn" type="button" data-summary-sort="business">Business plan 2027 +32.8% ↕</button></th>
+              <th class="px-3 py-2 text-right"><button class="summary-sort-btn" type="button" data-summary-sort="growth_pct">Crecimiento % YTD ↕</button></th>
+            </tr></thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="tableWrap" style="display:none;">
+        <div class="flex items-center gap-2 mb-2 flex-wrap">
+          <label class="text-xs text-gray-500">Entidad para la tabla:</label>
+          <select id="tableEntitySelect" class="filter-select"></select>
+          <button id="downloadMetricsCsv" class="btn" style="padding:3px 10px;font-size:11px;">⬇ Descargar CSV</button>
+          <span class="text-xs text-gray-400">Precio/Margen/Share por mes -- LY 2025 completo vs YTD 2026 (comparable). Costo Promedio es real por periodo (SKU_DLY_POS.COST, ponderado por piezas), con fallback a snapshot si el mes no tuvo venta fisica. Mg. Inicial/Sostenido SOLO cubre Abarrotes (Netships/MUMD) -- el resto del negocio muestra s/d.</span>
+        </div>
+        <div class="overflow-x-auto card p-2">
+          <table class="text-xs w-full border-collapse" id="metricsTable">
+            <thead><tr>
+              <th class="px-2 py-1 text-left">Mes</th>
+              <th class="px-2 py-1 text-right">Venta $ LY</th>
+              <th class="px-2 py-1 text-right">Venta $ TY</th>
+              <th class="px-2 py-1 text-right">Venta Pzas LY</th>
+              <th class="px-2 py-1 text-right">Venta Pzas TY</th>
+              <th class="px-2 py-1 text-right">CR% YoY</th>
+              <th class="px-2 py-1 text-right">Tend. MoM</th>
+              <th class="px-2 py-1 text-right">Utilidad LY</th>
+              <th class="px-2 py-1 text-right">Utilidad TY</th>
+              <th class="px-2 py-1 text-right">Margen % LY</th>
+              <th class="px-2 py-1 text-right">Margen % TY</th>
+              <th class="px-2 py-1 text-right" title="Solo Abarrotes -- Netships (Retail-Costo)">Mg. Inicial LY</th>
+              <th class="px-2 py-1 text-right" title="Solo Abarrotes -- Netships (Retail-Costo)">Mg. Inicial TY</th>
+              <th class="px-2 py-1 text-right" title="Solo Abarrotes -- Inicial neto de MU/MD">Mg. Sostenido LY</th>
+              <th class="px-2 py-1 text-right" title="Solo Abarrotes -- Inicial neto de MU/MD">Mg. Sostenido TY</th>
+              <th class="px-2 py-1 text-right">Precio Prom LY</th>
+              <th class="px-2 py-1 text-right">Precio Prom TY</th>
+              <th class="px-2 py-1 text-right">Costo Prom LY</th>
+              <th class="px-2 py-1 text-right">Costo Prom TY</th>
+              <th class="px-2 py-1 text-right">Share .com TY</th>
+            </tr></thead>
+            <tbody id="metricsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="elasticityWrap" class="card p-4 mt-4">
+          <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+            <h3 class="text-sm font-bold">Simulador de Elasticidad Precio - Margen - Volumen</h3>
+            <button id="downloadElasticityCsv" class="btn" style="padding:3px 10px;font-size:11px;">⬇ Descargar CSV</button>
+          </div>
+          <p class="text-xs text-gray-500 mb-3">Juega con un nuevo precio para la entidad elegida arriba y mira el
+            impacto en margen, piezas, venta $, costo $ y utilidad. Elasticidad <b>unitaria fija</b> (no editable): 1%
+            de cambio de precio = 1% de cambio de piezas en sentido contrario -- equivale a mantener la Venta $ actual
+            constante entre el escenario "Actual" y el "Escenario" (Piezas Escenario = Venta $ Actual / Nuevo Precio).
+            Precio Actual y Costo Promedio se precargan con el YTD 2026 de la entidad y son editables; Piezas Actuales es el promedio mensual real (YTD 2026 / meses transcurridos, no el acumulado)</p>
+          <div id="elasticityWarning" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-3" style="display:none;"></div>
+
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-2">
+            <div>
+              <label class="text-xs text-gray-500 block mb-0.5">Precio Actual</label>
+              <input type="number" id="elPrecioActual" class="pill-input w-full" step="0.01">
+            </div>
+            <div>
+              <label class="text-xs text-gray-500 block mb-0.5">Costo Promedio</label>
+              <input type="number" id="elCostoActual" class="pill-input w-full" step="0.01">
+            </div>
+            <div>
+              <label class="text-xs text-gray-500 block mb-0.5">Piezas Actuales (promedio mensual real, no editable)</label>
+              <input type="number" id="elPzasActual" class="pill-input w-full bg-gray-100 text-gray-500" step="1" readonly tabindex="-1">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+            <div>
+              <label class="text-xs text-gray-500 block mb-0.5">Nuevo Precio Propuesto</label>
+              <input type="number" id="elNuevoPrecio" class="pill-input w-full" step="0.01">
+            </div>
+            <div>
+              <label class="text-xs text-gray-500 block mb-0.5">...o % Cambio de Precio</label>
+              <input type="number" id="elPctCambioPrecio" class="pill-input w-full" step="0.5" placeholder="ej. 5 = +5%">
+            </div>
+            <div class="text-xs text-gray-400 col-span-2 self-end pb-1">
+              Elasticidad unitaria fija: a mayor precio, menos piezas en la misma proporción (1% de precio = 1% de
+              piezas, en sentido contrario) -- la Venta $ del escenario se mantiene ~constante vs. la actual. Cambia
+              cualquiera de los 2 campos de arriba (precio nuevo o % directo) -- se sincronizan solos.
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="text-xs w-full border-collapse" id="elasticityTable">
+              <thead><tr>
+                <th class="px-2 py-1 text-left">Escenario</th>
+                <th class="px-2 py-1 text-right">Precio</th>
+                <th class="px-2 py-1 text-right">Margen %</th>
+                <th class="px-2 py-1 text-right">Margen $/pza</th>
+                <th class="px-2 py-1 text-right">Piezas</th>
+                <th class="px-2 py-1 text-right">Venta $</th>
+                <th class="px-2 py-1 text-right">Costo Total $</th>
+                <th class="px-2 py-1 text-right">Utilidad $</th>
+              </tr></thead>
+              <tbody id="elasticityTableBody"></tbody>
+            </table>
+          </div>
+          <div id="elasticitySummary" class="text-xs mt-3 p-2 rounded-lg bg-gray-50"></div>
+          <div id="recoveryPanel" class="text-xs mt-3 p-3 rounded-lg border" style="display:none;"></div>
+        </div>
+
+        <div id="forecastWrap" class="card p-4 mt-4">
+          <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+            <h3 class="text-sm font-bold">Proyección Resto del Año 2026 — sin mejora de costo</h3>
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="forecastMetric" class="filter-select">
+                <option value="utilidad" selected>Utilidad $</option>
+                <option value="pzas">Piezas</option>
+                <option value="pesos">Venta $</option>
+              </select>
+              <button id="downloadForecastCsv" class="btn" style="padding:3px 10px;font-size:11px;">⬇ Descargar CSV</button>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 mb-3">Esta sección proyecta únicamente el resto de 2026 con inflación +4% y elasticidad -1; la mejora de costo no se aplica aquí. La recomendación Stretch de costo -5% se reserva para las líneas del escenario 2027 en la gráfica principal.</p>
+          <p id="forecastEmpty" class="text-xs text-gray-400" style="display:none;">No quedan meses restantes en el año (o falta seleccionar una entidad con datos).</p>
+          <div id="forecastChartBox">
+            <div class="card p-3" style="height: 280px;">
+              <canvas id="forecastChart"></canvas>
+            </div>
+            <div id="forecastSummary" class="text-xs mt-3 p-2 rounded-lg bg-gray-50"></div>
+          </div>
+        </div>
+
+        <div id="utility2027Wrap" class="card p-4 mt-4" style="display:none;">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+            <h3 class="text-sm font-bold">Proyección 2027 — escenario base vs recomendación</h3>
+            <select id="utility2027Metric" class="filter-select">
+              <option value="utilidad" selected>Utilidad $</option>
+              <option value="pesos">Venta $</option>
+              <option value="pzas">Piezas</option>
+            </select>
+          </div>
+          <p class="text-xs text-gray-500 mb-3">En 2027, la recomendación reinvierte 50% del ahorro de costo en precio y agrega un descuento directo adicional de 5%; el proveedor cubre la diferencia del descuento para proteger la utilidad del negocio, usando la elasticidad observada en meses con precio abajo y piezas arriba.</p>
+          <div class="card p-3" style="height: 280px;"><canvas id="utility2027Chart"></canvas></div>
+          <div id="utility2027Summary" class="text-xs mt-3 p-2 rounded-lg bg-gray-50"></div>
+        </div>
+      </div>
+    </div>
+    <div class="lg:col-span-1">
+      <div class="flex items-center justify-between mb-1">
+        <p class="text-xs text-gray-500" id="pickerHint">Categorías (todas seleccionadas por default):</p>
+        <div class="flex gap-1 shrink-0">
+          <button id="selectAllBtn" type="button" class="btn" style="padding:2px 8px;font-size:10px;">Todo</button>
+          <button id="clearAllBtn" type="button" class="btn" style="padding:2px 8px;font-size:10px;">Ninguno</button>
+        </div>
+      </div>
+      <div id="picker" class="border rounded-lg p-2" style="max-height: 400px; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+<script src="/static/app.js?v=20261208-summary-sort"></script>
+</body>
+</html>

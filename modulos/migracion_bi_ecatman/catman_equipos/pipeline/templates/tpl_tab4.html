@@ -1,0 +1,51 @@
+<div class="mb-6 border-l-4 border-green-600 pl-4">
+  <p class="section-title mb-1">Promociones Vigentes</p>
+  <p class="text-xs text-gray-500">Fuente oficial: histórico de precios E-Catman. Se usa el archivo más reciente de cada departamento/carpeta.</p>
+  <p id="promoSourceNote" class="text-xs text-amber-700 mt-1"></p>
+</div>
+
+<div id="promoUnavailable" class="card p-6 mb-6 bg-amber-50 border border-amber-300 text-amber-900" style="display:none"></div>
+
+<div id="promoContent">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+    <div class="card p-4"><p class="text-xs text-gray-500">Filas cargadas</p><p id="promoKpiRows" class="text-2xl font-bold text-blue-700">-</p></div>
+    <div class="card p-4"><p class="text-xs text-gray-500">Items únicos</p><p id="promoKpiItems" class="text-2xl font-bold">-</p></div>
+    <div class="card p-4"><p class="text-xs text-gray-500">Con promoción</p><p id="promoKpiActive" class="text-2xl font-bold text-green-700">-</p></div>
+    <div class="card p-4"><p class="text-xs text-gray-500">Proveedores/fuentes</p><p id="promoKpiProviders" class="text-2xl font-bold">-</p></div>
+    <div class="card p-4"><p class="text-xs text-gray-500">Archivos oficiales</p><p id="promoKpiFiles" class="text-2xl font-bold">-</p></div>
+    <div class="card p-4"><p class="text-xs text-gray-500">Home visible</p><p id="promoKpiHome" class="text-2xl font-bold text-blue-700">-</p></div>
+  </div>
+
+  <div class="card p-4">
+    <div class="flex flex-wrap gap-2 items-end mb-4">
+      <label class="text-xs font-semibold">Proveedor/fuente
+        <select id="promoProviderFilter" class="filter-select block mt-1"><option value="">Todos</option></select>
+      </label>
+      <label class="text-xs font-semibold">Status
+        <select id="promoStatusFilter" class="filter-select block mt-1"><option value="">Todos</option></select>
+      </label>
+      <label class="text-xs font-semibold">Promoción
+        <input id="promoNameFilter" class="filter-select block mt-1" placeholder="Buscar promoción" type="search">
+      </label>
+      <label class="text-xs font-semibold">Visibilidad Home
+        <select id="promoHomeFilter" class="filter-select block mt-1"><option value="">Todas</option></select>
+      </label>
+      <label class="text-xs font-semibold">Arte/Carrusel
+        <select id="promoArtFilter" class="filter-select block mt-1"><option value="">Todos</option></select>
+      </label>
+      <label class="text-xs font-semibold">Item / descripción
+        <input id="promoItemFilter" class="filter-select block mt-1" placeholder="Item o texto" type="search">
+      </label>
+      <button id="promoReset" type="button" class="pill-input bg-gray-100 hover:bg-gray-200">Limpiar</button>
+      <span id="promoCount" class="text-xs text-gray-500 ml-auto">-</span>
+    </div>
+    <div class="overflow-x-auto" style="max-height:620px; overflow-y:auto">
+      <table class="text-xs w-full border-collapse">
+        <thead><tr>
+          <th class="px-3 py-2 text-left">Item</th><th class="px-3 py-2 text-left">Descripción</th><th class="px-3 py-2 text-left">Proveedor / fuente</th><th class="px-3 py-2 text-right">Precio regular</th><th class="px-3 py-2 text-right">Precio especial</th><th class="px-3 py-2 text-right">Ahorro</th><th class="px-3 py-2 text-right">% ahorro</th><th class="px-3 py-2 text-left">Promoción</th><th class="px-3 py-2 text-left">Vigencia</th><th class="px-3 py-2 text-left">Status</th><th class="px-3 py-2 text-left">Visibilidad Home</th><th class="px-3 py-2 text-left">Arte/Carrusel</th><th class="px-3 py-2 text-right">MTD .com $</th><th class="px-3 py-2 text-right">MTD Brick $</th><th class="px-3 py-2 text-right">YTD .com $</th><th class="px-3 py-2 text-right">YTD Brick $</th><th class="px-3 py-2 text-right">L7D .com $</th><th class="px-3 py-2 text-right">L7D Brick $</th><th class="px-3 py-2 text-left">Páginas / títulos</th>
+        </tr></thead>
+        <tbody id="promoBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>

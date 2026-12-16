@@ -1,0 +1,6 @@
+# Dependencias del orquestador W6 y pipeline de tableros
+pandas
+google-cloud-bigquery
+db-dtypes
+openpyxl
+pyarrow

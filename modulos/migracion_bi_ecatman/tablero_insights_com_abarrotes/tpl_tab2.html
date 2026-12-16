@@ -1,0 +1,82 @@
+<style>
+  /* Multi-select por checkboxes -- mismo componente que el pipeline
+     compartido de los 6 equipos (catman_equipos/pipeline/templates),
+     agregado aqui tambien 03-sep-2026 porque Abarrotes tiene su copia
+     standalone de tpl_tab2 (no vive en el pipeline generico). */
+  .ms-filter { position: relative; }
+  .ms-btn { border: 1px solid #d7dce3; border-radius: 8px; padding: 4px 10px; font-size: 12px;
+            background: #fff; cursor: pointer; min-width: 150px; text-align: left;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ms-btn:hover { border-color: #0053e2; }
+  .ms-panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: #fff;
+              border: 1px solid #d7dce3; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+              min-width: 220px; max-width: 320px; padding: 6px; }
+  .ms-panel.hidden { display: none; }
+  .ms-panel-actions { display: flex; gap: 10px; padding: 2px 4px 6px; border-bottom: 1px solid #eef1f6; margin-bottom: 4px; }
+  .ms-panel-actions button { font-size: 11px; color: #0053e2; background: none; border: none; cursor: pointer; padding: 0; font-weight: 600; }
+  .ms-panel-actions button:hover { text-decoration: underline; }
+  .ms-list { max-height: 220px; overflow-y: auto; }
+  .ms-item { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; border-radius: 4px; cursor: pointer; }
+  .ms-item:hover { background: #f0f4f8; }
+  .ms-item input { cursor: pointer; }
+</style>
+
+<p class="section-title mb-1">Explorador BQ — Detalle de Item (Abarrotes)</p>
+<p class="text-xs text-gray-500 mb-4">Dataset completo del query Ecatman Item Total (5,885 items). Filtra por cualquier campo descriptivo (selecciona varios valores a la vez con los checkboxes) y ordena cualquier columna numérica de mayor a menor haciendo click en el encabezado.</p>
+
+<div class="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Vista de la pestaña 2">
+  <button id="explorerItemsView" class="pill-input bg-blue-600 text-white font-semibold" type="button" onclick="expSetView('items')">Detalle por item</button>
+  <button id="explorerSupplierView" class="pill-input bg-gray-100 hover:bg-gray-200 font-semibold" type="button" onclick="expSetView('suppliers')">Resumen por proveedor</button>
+</div>
+
+<div id="supplierSummary" class="hidden">
+  <div class="flex justify-between items-center mb-2 text-xs text-gray-500">
+    <span id="supplierCount">-</span>
+    <span>Agregado sobre los items que cumplen los filtros actuales</span>
+    <button id="supplierDownloadAll" class="pill-input bg-green-600 text-white hover:bg-green-700" type="button">Descargar todos por proveedor</button>
+  </div>
+  <div class="overflow-x-auto" style="max-height: 560px; overflow-y: auto;">
+    <table class="text-sm w-full border-collapse">
+      <thead id="supplierHead"></thead>
+      <tbody id="supplierBody"></tbody>
+    </table>
+  </div>
+</div>
+<div id="explorerFilters" class="flex flex-wrap gap-2 items-end mb-3"></div>
+<div class="card p-4 mb-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div><p class="section-title">Tendencia mensual</p><p class="text-xs text-gray-500">Se actualiza con los filtros de categoría, subcategoría y búsqueda de item de esta hoja. Diciembre se muestra como MTD vs LY MTD, no como total de mes.</p></div><span id="trendSelectionLabel" class="chip chip-gray">-</span></div><div class="grid grid-cols-1 xl:grid-cols-2 gap-4"><div class="chart-wrap"><canvas id="trendSalesChart"></canvas></div><div class="chart-wrap"><canvas id="trendUnitsChart"></canvas></div></div><p id="trendEmpty" class="hidden text-sm text-gray-500 mt-2">Selecciona una categoría, subcategoría o item para ver una serie más específica.</p></div>
+<div class="card p-4 mb-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><p class="section-title">Resumen por categoría</p><p class="text-xs text-gray-500">Agregado sobre los items filtrados; usa el selector para acotar por subcategoría.</p></div><span class="chip chip-gray">Haz clic en una categoría para expandir subcategorías</span></div><div class="overflow-x-auto"><table class="text-sm w-full border-collapse"><thead><tr><th class="text-left px-3 py-2">Categoría</th><th class="text-right px-3 py-2">Items</th><th class="text-right px-3 py-2">Margen sost. MTD $</th><th class="text-right px-3 py-2">% margen</th><th class="text-right px-3 py-2">Inv. pzas</th><th class="text-right px-3 py-2">Inv. valor $</th><th class="text-right px-3 py-2">MTD .com $</th><th class="text-right px-3 py-2">MTD Brick $</th><th class="text-right px-3 py-2">YTD .com $</th><th class="text-right px-3 py-2">YTD Brick $</th><th class="text-right px-3 py-2">L7D .com $</th><th class="text-right px-3 py-2">L7D Brick $</th><th class="text-right px-3 py-2">% cr MTD .com</th><th class="text-right px-3 py-2">% cr MTD Brick</th><th class="text-right px-3 py-2">% cr YTD .com</th><th class="text-right px-3 py-2">% cr YTD Brick</th><th class="text-right px-3 py-2">% cr L7D .com</th><th class="text-right px-3 py-2">% cr L7D Brick</th></tr></thead><tbody id="categorySummaryBody"></tbody><tfoot id="categorySummaryFoot"></tfoot></table></div></div>
+<div id="itemExplorer">
+
+<div class="flex justify-between items-center mb-2 text-xs text-gray-500">
+  <span id="explorerCount">-</span>
+  <div class="flex items-center gap-2">
+    <label>Filas por página:
+      <select id="explorerPageSize" class="filter-select">
+        <option value="25">25</option>
+        <option value="50" selected>50</option>
+        <option value="100">100</option>
+        <option value="250">250</option>
+      </select>
+    </label>
+    <button id="explorerDownloadCsv" class="pill-input bg-green-600 text-white hover:bg-green-700" type="button">Descargar CSV filtrado</button>
+    <button id="explorerDownloadAllCsv" class="pill-input bg-blue-600 text-white hover:bg-blue-700" type="button">Descargar CSV completo</button>
+    <button id="explorerReset" class="pill-input bg-gray-100 hover:bg-gray-200">Limpiar filtros</button>
+  </div>
+</div>
+
+<div class="overflow-x-auto" style="max-height: 560px; overflow-y: auto;">
+  <table class="text-sm w-full border-collapse">
+    <thead id="explorerHead"></thead>
+    <tbody id="explorerBody"></tbody>
+    <tfoot id="explorerFoot" style="position: sticky; bottom: 0;"></tfoot>
+  </table>
+</div>
+
+</div>
+
+<div class="flex justify-center items-center gap-3 mt-3 text-sm">
+  <button id="explorerPrev" class="pill-input bg-gray-100 hover:bg-gray-200">‹ Anterior</button>
+  <span id="explorerPageInfo" class="text-xs text-gray-500">-</span>
+  <button id="explorerNext" class="pill-input bg-gray-100 hover:bg-gray-200">Siguiente ›</button>
+</div>
+</div>
