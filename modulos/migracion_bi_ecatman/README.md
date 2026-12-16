@@ -32,6 +32,80 @@ Por diseño este módulo no versiona:
 Cada equipo debe conectar sus propias fuentes autorizadas y generar sus outputs
 localmente. Así evitamos convertir GitHub en una bodega de datos con patas.
 
+## Importante: qué debe revisar cada equipo antes de ejecutar
+
+Este repositorio entrega el código y el contrato de operación, pero **no
+contiene todos los inputs que el código consulta**. Antes de instalar o activar
+un scheduler, el equipo debe revisar los archivos y fuentes de esta matriz.
+No se debe ejecutar una rutina a ciegas solo porque el Python arranca; eso sería
+confundir "corrió" con "actualizó datos correctos".
+
+### W9 — archivos y fuentes externas
+
+| Fuente | Dónde se consulta | Qué debe revisar BI |
+|---|---|---|
+| `Inventarios x Item.xlsx` | Ruta `base_dir/Inventarios` definida en `config.json` | Es la plantilla productiva. Verificar hojas, encabezados y backup antes de permitir escritura. |
+| `Delivery Types.xlsx` | Carpeta local `Inventarios` | Confirmar columnas, fecha/corte y llave `Item_Nbr`; validar número de coincidencias. |
+| Export DSV | Portal `samsdsv.com` y carpeta `base_dir/DSV` | Confirmar sesión autorizada, fecha del snapshot, encoding y que la llave sea `UPC` ↔ `Item_Nbr`. |
+| Históricos de promociones/precios | Carpetas de históricos bajo OneDrive/E-Catman | Revisar el archivo más reciente, vigencia, estatus y fechas. No mezclar snapshots vencidos. |
+| Catálogos BQ locales | `Catálogos BQ/Catalogo_Categorias.csv`, `Catalogo_CatID.csv`, `Catalogo_Cat_Compradores.csv` y Center Points | Validar fecha, encabezados y cobertura. Los cruces completan vacíos; no deben sobrescribir datos válidos. |
+| Enlaces Excel | `Directorio Sams 181225.xlsx` y `catalogos Sams.xlsx` | Confirmar que existan copias locales y que Excel pueda abrirlas. SharePoint antiguo puede bloquear COM. |
+
+Queries y scripts relacionados: `ims_inventario_por_item.sql`,
+`query_inventario_plano_muestra.sql`, `main.py`, `download_dsv.py`,
+`merge_dsv_inventory.py`, `catalog_enrichment.py` y `delivery_types.py`.
+
+### W6 — archivos y fuentes externas
+
+| Fuente | Dónde se consulta | Qué debe revisar BI |
+|---|---|---|
+| Ventas e inventario BQ | Tablas referenciadas en `catman_equipos/query_item_total_template.sql` y `tablero_insights_com_abarrotes/query_item_total_abarrotes.sql` | Permisos, proyecto de billing, fecha de corte, categorías y bytes procesados. |
+| Configuración de equipos | `catman_equipos/teams_config.py` | Es la única fuente de categorías, nombres y owners. No duplicar listas en otros scripts. |
+| Forecast/FCST | XLSX local de OneDrive, leído por los finalizers | Confirmar archivo vigente, hoja por equipo y columna target. Si falta, el tablero no representa forecast real. |
+| Históricos de promos | XLSX de promociones vigentes e históricos locales | Revisar mes, estatus y vigencia antes del cruce. |
+| Parrillas/carruseles | Archivos locales y snapshot validado del sitio | Confirmar que corresponden al corte actual; no tratar una captura vieja como inventario vivo. |
+| Adobe/impresiones | SQL y snapshot opcional documentados en el pipeline | Revisar costo y fecha. No reactivar el query legado de alto costo sin aprobación. |
+| Outputs intermedios | `raw`, `merged`, `explorer`, JSON y HTML generados localmente | Validar filas, categorías, fecha y semáforos antes de publicar. Nunca reutilizar un output viejo sin confirmar su corte. |
+
+El layout relativo es obligatorio: W6 resuelve `catman_equipos/`,
+`tablero_insights_com_abarrotes/` y `rutinas/` desde la raíz del módulo.
+Revisar también `rutinas/W6_Tableros_Ecatman_Consolidado/README.md` y el
+README de Abarrotes antes de activar el scheduler.
+
+### Histórico V2 — archivos y fuentes externas
+
+| Fuente | Dónde se consulta | Qué debe revisar BI |
+|---|---|---|
+| Venta física | `wmt-edw-prod.MX_WC_VM.SKU_DLY_POS` | Grano semanal, multiplicadores de calendario, costo/precio históricos y rango de fechas. |
+| Venta `.com` | `wmt-mx-dl-controlledmgzn-prod.ecom.Sams_Ventas` | Fecha completa, cantidades positivas, `ITEM_NBR` y permisos del proyecto. |
+| Calendario | `wmt-edw-prod.MX_WM_VM.CALENDAR_DAY` | Mapeo `WM_YR_WK` → fecha y cobertura del periodo. |
+| Dimensiones | `wmt-edw-prod.MX_WC_VM.ITEM_DESC` y `Black_Bird.Catalogo_Cat_Subcat` | Cobertura de ítems, categorías y subcategorías. |
+| Fallback de costo | `wmt-edw-prod.MX_WC_VM.MDSE_INVENTORY` | Se usa solo cuando no existe venta física; no reemplazar el costo histórico sin validación. |
+| Margen inicial | `wmt-edw-prod.MX_WC_VM.WEEKLY_STORE_SHIPS` | Confirmar semántica de `SELL_PRICE` como proxy de retail Netships. |
+| Margen sostenido | `wmt-edw-prod.MX_WC_VM.SKU_TY_DLY_MUMD` | Revisar arrays MD/MU y clasificación de `EVENT_ID`. |
+| Estado del snapshot | `historico_diario_combined.parquet` | Debe generarse localmente; revisar fecha máxima, filas e integridad antes de reemplazarlo. |
+
+Los SQL fuente están en `historico_app_v2/query_diario_raw_template.sql` y
+`query_margen_inicial_sostenido_diario_template.sql`. La app no debe consultar
+BigQuery por cada filtro de usuario: filtra localmente el snapshot, salvo los
+casos explícitamente documentados en `db.py`.
+
+## Qué se dejó fuera y cómo debe reconstruirse
+
+| Excluido del repositorio | Motivo | Acción del equipo |
+|---|---|---|
+| CSV, JSON, Parquet y XLSX | Son datos de negocio, snapshots o salidas de una fecha específica | Obtenerlos desde las fuentes autorizadas y generar el corte local. |
+| HTML finales | Contienen datos embebidos y pueden pesar mucho | Ejecutar los builders; revisar el HTML antes de compartirlo. |
+| Backups y logs | Son estado de una máquina/corrida, no código portable | Crear carpeta local y conservarlos según política operativa. |
+| `config.json` | Contiene rutas internas de cada usuario | Copiar el `config.example.json`, editarlo localmente y no subirlo. |
+| Perfil DSV/Edge | Puede contener sesión autenticada | Crear sesión propia en el equipo autorizado; nunca copiar perfiles. |
+| `.venv`, `__pycache__` y temporales | Son artefactos reproducibles | Crear el entorno con `uv` usando el `requirements.txt` de la rutina. |
+| OneDrive, SharePoint, DSV y ADC | Son accesos de infraestructura, no archivos distribuibles | Solicitar permisos y validar conectividad antes de ejecutar. |
+
+**Regla de oro:** un archivo excluido no es un archivo innecesario. Puede ser un
+input obligatorio, un output esperado o un dato sensible. BI debe identificarlo,
+validar su dueño, fecha de corte, formato, permisos y ruta local antes de correr.
+
 ## Instalación recomendada
 
 ### 1. Clonar
